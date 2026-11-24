@@ -65,9 +65,6 @@ class EnrichmentTransaction(BaseModel):
     session_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     state_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     revision: str | None = Field(default=None, max_length=255)
-    public_name: str = Field(min_length=1, max_length=80)
-    public_context: str = Field(default="", max_length=200)
-    draft: EnrichmentDraft
     expires_at: float
     phase: EnrichmentPhase = "pending"
 
@@ -142,13 +139,25 @@ class EnrichmentRepository:
             )
         ) is not None
 
+    async def active(self, record: EnrichmentTransaction) -> bool:
+        return (
+            await self._transition(
+                record.owner_id,
+                record.state_hash,
+                record.session_hash,
+                "dispatched",
+                None,
+                transaction_id=record.transaction_id,
+            )
+        ) is not None
+
     async def _transition(
         self,
         owner_id: str,
         state_hash: str,
         session_hash: str,
         expected_phase: EnrichmentPhase,
-        next_phase: EnrichmentPhase,
+        next_phase: EnrichmentPhase | None,
         transaction_id: str | None = None,
     ) -> EnrichmentTransaction | None:
         key = (owner_id, state_hash)
@@ -160,7 +169,8 @@ class EnrichmentRepository:
                 ):
                     return None
                 assert record is not None
-                self._records[key] = record.model_copy(update={"phase": next_phase})
+                if next_phase is not None:
+                    self._records[key] = record.model_copy(update={"phase": next_phase})
                 return record.model_copy(deep=True)
         from azure.core import MatchConditions
         from azure.cosmos.exceptions import (
@@ -173,7 +183,15 @@ class EnrichmentRepository:
                 f"enrichment:{key[1]}", partition_key=owner_id
             )
             try:
-                record = EnrichmentTransaction.model_validate(document["transaction"])
+                stored = document["transaction"]
+                if isinstance(stored, dict):
+                    # Strip only the known legacy payload; the CAS rewrite drops it.
+                    stored = {
+                        key: value
+                        for key, value in stored.items()
+                        if key not in {"public_name", "public_context", "draft"}
+                    }
+                record = EnrichmentTransaction.model_validate(stored)
             except (KeyError, ValidationError):
                 raise EnrichmentFailure("invalid_response") from None
             if (
@@ -182,6 +200,8 @@ class EnrichmentRepository:
                 or (transaction_id is not None and record.transaction_id != transaction_id)
             ):
                 return None
+            if next_phase is None:
+                return record
             working = record.model_copy(update={"phase": next_phase})
             await self._container.replace_item(
                 record.document_id,

@@ -93,6 +93,12 @@ class AppSettings:
     agent_trace_enabled: bool = True
     foundry_image_model: str = GPT_IMAGE_MODEL
     foundry_image_endpoint: str | None = None
+    card_text_backend: Literal["hosted", "prompt"] = "hosted"
+    profile_enrichment_backend: Literal["hosted", "prompt"] = "hosted"
+    prompt_model: str | None = None
+    prompt_card_version: str | None = None
+    prompt_search_version: str | None = None
+    prompt_synthesis_version: str | None = None
 
     @property
     def uses_mai_image(self) -> bool:
@@ -135,6 +141,13 @@ def load_telemetry_settings() -> TelemetrySettings:
     )
 
 
+def _agent_backend(name: str) -> Literal["hosted", "prompt"]:
+    value = _string_env(name, default="hosted")
+    if value not in ("hosted", "prompt"):
+        raise SettingsError(f"{name} must be hosted or prompt.")
+    return value
+
+
 def load_app_settings() -> AppSettings:
     app_env = _string_env("APP_ENV", default="development")
     persistence_mode = _string_env("PERSISTENCE_MODE", default="azure")
@@ -157,6 +170,12 @@ def load_app_settings() -> AppSettings:
     settings = AppSettings(
         foundry_image_model=image_model,
         foundry_image_endpoint=_optional_env("FOUNDRY_IMAGE_ENDPOINT"),
+        card_text_backend=_agent_backend("CARD_TEXT_BACKEND"),
+        profile_enrichment_backend=_agent_backend("PROFILE_ENRICHMENT_BACKEND"),
+        prompt_model=_optional_env("FOUNDRY_PROMPT_MODEL"),
+        prompt_card_version=_optional_env("FOUNDRY_PROMPT_CARD_VERSION"),
+        prompt_search_version=_optional_env("FOUNDRY_PROMPT_SEARCH_VERSION"),
+        prompt_synthesis_version=_optional_env("FOUNDRY_PROMPT_SYNTHESIS_VERSION"),
         agent_trace_enabled=parse_agent_trace_enabled(),
         app_env=app_env,
         persistence_mode=persistence_mode,

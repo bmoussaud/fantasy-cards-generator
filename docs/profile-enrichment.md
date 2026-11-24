@@ -123,7 +123,12 @@ automatically retrying. A reload or navigation may
 discard unsaved edits as with any ordinary HTML form; use Cancel to preserve them.
 
 Transactions use the existing owner-partitioned repository, short TTL and CAS
-admission. At most one active request per owner/session is accepted. Revision
+admission. They store only transaction, owner, session, revision, expiry, and
+phase metadata. The public lookup name, submitted draft, citations, and proposed
+edits remain request-local; an ordinary explicit Save still persists the edited
+profile. Old transaction payload fields are discarded on a successful CAS
+transition; otherwise the old record expires under its existing TTL.
+At most one active request per owner/session is accepted. Revision
 checks run before dispatch and after results. Cancellation, logout, expiry or a
 changed saved revision prevents dispatch after an awaited credential lookup or
 discards late results. Late responses never restore the session cookie. Cancellation
