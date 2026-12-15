@@ -1,6 +1,6 @@
 /*
  * Fantasy Cards Generator — Design System
- * "Living grimoire" theme: dark atmospheric surfaces, parchment/ink content,
+ * "Living grimoire" themes: atmospheric surfaces, parchment/ink content,
  * restrained metallic accents. Original design, no third-party framework.
  *
  * Sections:
@@ -23,37 +23,40 @@
 /* 1. Design tokens                                                    */
 /* ------------------------------------------------------------------ */
 :root {
+  color-scheme: light dark;
   /* Surfaces */
-  --color-surface-0: #0c0a13;
-  --color-surface-1: #15111f;
-  --color-surface-2: #1e182b;
-  --color-surface-3: #292036;
-  --color-border-subtle: rgba(212, 175, 106, 0.16);
-  --color-border-strong: rgba(212, 175, 106, 0.42);
+  --color-surface-0: light-dark(#f7f1e5, #0c0a13);
+  --color-surface-1: light-dark(#fffaf1, #15111f);
+  --color-surface-2: light-dark(#f2e9d8, #1e182b);
+  --color-surface-3: light-dark(#e8dcc8, #292036);
+  --color-border-subtle: light-dark(#d5c6ae, rgba(212, 175, 106, 0.16));
+  --color-border-strong: light-dark(#877357, #917a56);
+  --color-backdrop: light-dark(rgba(41, 32, 51, 0.46), rgba(8, 6, 13, 0.72));
+  --color-halo: light-dark(rgba(151, 99, 26, 0.09), rgba(217, 178, 106, 0.08));
+  --color-halo-cool: light-dark(rgba(91, 62, 115, 0.06), rgba(98, 169, 242, 0.07));
 
   /* Parchment / ink content */
-  --color-parchment: #f3e9d6;
-  --color-parchment-dim: #c9bd9e;
-  --color-ink: #14101c;
+  --color-parchment: light-dark(#292033, #f3e9d6);
+  --color-parchment-dim: light-dark(#605367, #c9bd9e);
 
   /* Metallic accent */
-  --color-accent: #d9b26a;
-  --color-accent-strong: #f2c98a;
-  --color-accent-contrast: #241a08;
+  --color-accent: light-dark(#795219, #d9b26a);
+  --color-accent-strong: light-dark(#63400f, #f2c98a);
+  --color-accent-contrast: light-dark(#fffaf1, #241a08);
 
   /* Semantic */
-  --color-focus-ring: #8ecbff;
-  --color-danger-surface: #2a1015;
-  --color-danger-border: #7c2a33;
-  --color-danger-text: #ffd3d6;
-  --color-danger-icon: #ff8b92;
-  --color-success-text: #8fe3b6;
+  --color-focus-ring: light-dark(#145c92, #8ecbff);
+  --color-danger-surface: light-dark(#fff0ee, #2a1015);
+  --color-danger-border: light-dark(#b0565e, #7c2a33);
+  --color-danger-text: light-dark(#802832, #ffd3d6);
+  --color-danger-icon: light-dark(#973541, #ff8b92);
+  --color-success-text: light-dark(#265b43, #8fe3b6);
 
   /* Rarity accents (paired with icon + text label, never color alone) */
-  --rarity-common: #9aa5b4;
-  --rarity-uncommon: #59c78e;
-  --rarity-rare: #62a9f2;
-  --rarity-legendary: #e8a33d;
+  --rarity-common: light-dark(#454d5b, #9aa5b4);
+  --rarity-uncommon: light-dark(#205c40, #59c78e);
+  --rarity-rare: light-dark(#20578b, #62a9f2);
+  --rarity-legendary: light-dark(#72460b, #e8a33d);
 
   /* Typography */
   --font-display: "Cinzel Decorative", "Iowan Old Style", "Palatino Linotype", Georgia,
@@ -86,9 +89,10 @@
   --radius-pill: 999px;
 
   /* Elevation */
-  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --elevation-2: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --elevation-glow: 0 0 0 1px var(--color-border-strong), 0 0 32px rgba(217, 178, 106, 0.14);
+  --elevation-1: 0 1px 2px light-dark(rgba(51, 34, 17, 0.14), rgba(0, 0, 0, 0.4));
+  --elevation-2: 0 8px 24px light-dark(rgba(51, 34, 17, 0.14), rgba(0, 0, 0, 0.45));
+  --elevation-glow: 0 0 0 1px var(--color-border-strong),
+    0 0 32px light-dark(rgba(151, 99, 26, 0.12), rgba(217, 178, 106, 0.14));
 
   /* Motion */
   --motion-fast: 120ms;
@@ -110,8 +114,15 @@
   box-sizing: border-box;
 }
 
-html {
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
   color-scheme: dark;
+}
+
+html {
   -webkit-text-size-adjust: 100%;
 }
 
@@ -125,8 +136,8 @@ body {
   line-height: 1.6;
   color: var(--color-parchment);
   background:
-    radial-gradient(60rem 40rem at 15% -10%, rgba(217, 178, 106, 0.08), transparent 60%),
-    radial-gradient(50rem 36rem at 100% 0%, rgba(98, 169, 242, 0.07), transparent 55%),
+    radial-gradient(60rem 40rem at 15% -10%, var(--color-halo), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, var(--color-halo-cool), transparent 55%),
     var(--color-surface-0);
   overflow-x: hidden;
 }
@@ -191,7 +202,7 @@ code {
   top: 0;
   z-index: var(--z-header);
   backdrop-filter: blur(10px);
-  background: rgba(12, 10, 19, 0.82);
+  background: color-mix(in srgb, var(--color-surface-0) 94%, transparent);
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
@@ -282,6 +293,21 @@ code {
   color: var(--color-parchment);
 }
 
+.theme-picker {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.theme-picker select {
+  margin-inline-start: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: var(--color-parchment);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
 .page-container {
   max-width: var(--container-max);
   margin: 0 auto;
@@ -332,7 +358,9 @@ code {
   box-shadow: var(--elevation-1);
 }
 
-.btn-primary:hover {
+.btn-primary:hover,
+.btn-primary:focus-visible {
+  color: var(--color-accent-contrast);
   box-shadow: var(--elevation-2);
   filter: brightness(1.04);
 }
@@ -392,7 +420,7 @@ code {
 .field__control {
   width: 100%;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--color-border-strong);
   background: var(--color-surface-1);
   color: var(--color-parchment);
   padding: var(--space-3);
@@ -405,11 +433,11 @@ code {
 
 .field__control::placeholder {
   color: var(--color-parchment-dim);
-  opacity: 0.7;
+  opacity: 1;
 }
 
 .field__control:hover {
-  border-color: var(--color-border-strong);
+  border-color: var(--color-accent);
 }
 
 .field__control--file {
@@ -450,7 +478,7 @@ code {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border-subtle);
-  background: linear-gradient(180deg, rgba(41, 32, 54, 0.62), rgba(21, 17, 31, 0.95));
+  background: linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1));
 }
 
 .saved-photo-picker__header {
@@ -484,7 +512,7 @@ code {
   padding: var(--space-3);
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-subtle);
-  background: rgba(12, 10, 19, 0.4);
+  background: var(--color-surface-1);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -855,7 +883,7 @@ code {
   letter-spacing: 0.03em;
   text-transform: uppercase;
   border: 1px solid currentColor;
-  background: rgba(255, 255, 255, 0.04);
+  background: light-dark(rgba(41, 32, 51, 0.04), rgba(255, 255, 255, 0.04));
 }
 
 .badge__icon {
@@ -882,7 +910,7 @@ code {
 
 .badge-rarity[data-rarity="legendary"] {
   color: var(--rarity-legendary);
-  background: rgba(232, 163, 61, 0.12);
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1072,7 +1100,7 @@ code {
 }
 
 .notice--success {
-  background: rgba(217, 178, 106, 0.12);
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface-1));
   border-color: var(--color-accent-strong);
   color: var(--color-parchment);
 }
@@ -1094,7 +1122,7 @@ code {
   overflow: hidden;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, rgba(41, 32, 54, 0.95), rgba(21, 17, 31, 0.98));
+  background: linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1));
   box-shadow: var(--elevation-2);
 }
 
@@ -1102,7 +1130,7 @@ code {
   position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(12, 10, 19, 0.35), rgba(12, 10, 19, 0.82));
+  background: var(--color-surface-3);
 }
 
 .card-summary__media img {
@@ -1129,8 +1157,8 @@ code {
   inset: 0;
   display: none;
   background:
-    radial-gradient(circle at 30% 30%, rgba(217, 178, 106, 0.16), transparent 40%),
-    linear-gradient(180deg, rgba(12, 10, 19, 0.22), rgba(12, 10, 19, 0.9));
+    radial-gradient(circle at 30% 30%, var(--color-halo), transparent 40%),
+    linear-gradient(180deg, var(--color-surface-2), var(--color-surface-3));
 }
 
 .card-summary__media.is-broken .card-summary__placeholder {
@@ -1186,7 +1214,7 @@ code {
   padding: var(--space-3);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  background: rgba(12, 10, 19, 0.28);
+  background: var(--color-surface-2);
 }
 
 .card-summary__stats dt,
@@ -1230,7 +1258,7 @@ code {
   overflow-wrap: anywhere;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  background: rgba(12, 10, 19, 0.48);
+  background: var(--color-surface-2);
   color: var(--color-parchment);
   font: inherit;
   font-size: var(--text-sm);
@@ -1255,7 +1283,7 @@ code {
   padding: var(--space-2);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
-  background: rgba(12, 10, 19, 0.28);
+  background: var(--color-surface-1);
   cursor: pointer;
 }
 
@@ -1281,7 +1309,7 @@ code {
   width: 1.75rem;
   height: 1.75rem;
   flex: 0 0 auto;
-  border: 1px solid rgba(255, 255, 255, 0.38);
+  border: 1px solid var(--color-border-strong);
   border-radius: 50%;
   background: var(--accent-choice);
 }
@@ -1314,7 +1342,7 @@ code {
 .confirm-modal__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(8, 6, 13, 0.72);
+  background: var(--color-backdrop);
 }
 
 .confirm-modal__dialog {
@@ -1342,7 +1370,7 @@ code {
   overflow: hidden;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, rgba(41, 32, 54, 0.95), rgba(21, 17, 31, 0.98));
+  background: linear-gradient(180deg, var(--color-surface-2), var(--color-surface-1));
   box-shadow: var(--elevation-2);
 }
 
@@ -1376,6 +1404,10 @@ code {
 }
 
 .card-face {
+  /* The collectible face keeps its own palette, including the HTML-only fallback. */
+  color-scheme: dark;
+  --color-border-strong: rgba(212, 175, 106, 0.42);
+  color: var(--color-parchment);
   position: relative;
   background: linear-gradient(160deg, var(--color-surface-2), var(--color-surface-1));
   border: 1px solid var(--color-border-subtle);

@@ -77,6 +77,54 @@ def test_home_renders_hero_and_preserves_auth_copy() -> None:
     assert 'src="/static/js/app.js"' in response.text
 
 
+def test_theme_choice_is_restored_before_render_and_system_clears_the_override() -> None:
+    html = client.get("/").text
+    script = "/static/js/theme.js"
+    assert html.index(f'src="{script}"') < html.index('rel="stylesheet"')
+    assert '<label for="theme-choice">Theme</label>' in html
+    harness = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const source = require("node:fs").readFileSync(0, "utf8");
+const values = new Map();
+const storage = {
+  getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+  removeItem: key => values.delete(key)
+};
+function load(localStorage, expected) {
+  const dataset = {};
+  const select = { addEventListener(_, listener) { this.change = listener; } };
+  const picker = {hidden: true}, status = {};
+  const elements = {"theme-choice": select, "theme-status": status, "theme-picker": picker};
+  const metas = ["light", "dark"].map(x => ({media: `(prefers-color-scheme: ${x})`}));
+  let ready;
+  vm.runInNewContext(source, {localStorage, document: {
+    documentElement: {dataset}, querySelectorAll: () => metas,
+    addEventListener: (_, listener) => { ready = listener; },
+    getElementById: id => elements[id]
+  }});
+  assert.equal(dataset.theme, expected); // before the select exists
+  ready();
+  assert.equal(select.value, expected || "system");
+  assert.equal(picker.hidden, false);
+  return value => {
+    select.value = value;
+    select.change();
+    assert.equal(dataset.theme, value === "system" ? undefined : value);
+    return status.textContent;
+  };
+}
+load(storage)("dark");
+load(storage, "dark")("light");
+load(storage, "light")("system");
+assert.equal(values.size, 0);
+load(storage);
+const denied = () => { throw new DOMException("Blocked", "SecurityError"); };
+assert.match(load({getItem: denied, setItem: denied})("dark"), /this page only/i);
+"""
+    subprocess.run(["node", "-e", harness], input=client.get(script).text, text=True, check=True)
+
+
 def test_profile_entry_and_generator_heading_are_scoped_to_their_pages(authenticated_client):
     home = authenticated_client.get("/")
     assert '<a class="btn btn-primary" href="/my/profile">Manage your profile</a>' in home.text
