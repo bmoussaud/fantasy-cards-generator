@@ -57,6 +57,13 @@ Authentication testing requires HTTPS on `https://localhost:8000` because the se
 `Secure` and the default Entra redirect URIs in `.env.example` use HTTPS. Plain HTTP is fine only
 for anonymous local UI work.
 
+## Appearance
+
+Use **Theme** in the header to choose **System**, **Light** (ivory and bronze),
+or **Dark** (plum and gold). System follows your device, including changes while
+the page is open. An explicit choice is remembered in this browser; selecting
+System clears it. Themes change the interface, not the collectible cards.
+
 ## Authentication setup
 
 Authentication is implemented with Microsoft Entra ID using the multi-tenant

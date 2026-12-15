@@ -3,9 +3,11 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0c0a13" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f1e5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0a13" media="(prefers-color-scheme: dark)" />
     <title>{{ page_title or "Fantasy Cards Generator" }}</title>
+    <script src="/static/js/theme.js"></script>
     <link rel="stylesheet" href="/static/css/app.css" />
     <script src="https://unpkg.com/htmx.org@2.0.6"></script>
 </head>
@@ -19,6 +21,15 @@
             </a>
             <ul class="site-nav__links">
                 <li><a class="site-nav__link" href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Home</a></li>
+                <li class="theme-picker" id="theme-picker" hidden>
+                    <label for="theme-choice">Theme</label>
+                    <select id="theme-choice">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                    <span id="theme-status" role="status"></span>
+                </li>
                 {% if user %}
                     <li><a class="site-nav__link" href="/my/profile"{% if request.url.path == "/my/profile" %} aria-current="page"{% endif %}>My Profile</a></li>
                     <li><a class="site-nav__link" href="/app#generate-card"{% if request.url.path == "/app" %} aria-current="page"{% endif %}>Generator</a></li>
