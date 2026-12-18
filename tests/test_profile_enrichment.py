@@ -18,7 +18,6 @@ from itsdangerous import TimestampSigner
 
 from app.foundry_agent_client import FoundryAgentClient
 from app.profile_enrichment import (
-    EnrichmentDraft,
     EnrichmentFailure,
     EnrichmentRepository,
     digest,
@@ -75,6 +74,70 @@ def draft_form(client, **overrides):
         "public_lookup_consent": "true",
         **overrides,
     }
+
+
+@pytest.mark.parametrize("htmx", [False, True])
+def test_prompt_profile_proposal_stays_in_editor_until_save(monkeypatch, htmx):
+    from app.foundry_agent_client import FoundryAgentClient
+    from app.foundry_prompt_definitions import PROFILE_SEARCH, PROFILE_SYNTHESIS
+    from app.foundry_prompt_routes import RoutedFoundryAgentClient
+
+    monkeypatch.setenv("PROFILE_ENRICHMENT_ENABLED", "true")
+    monkeypatch.setenv("PROFILE_ENRICHMENT_BACKEND", "prompt")
+    monkeypatch.setenv("FOUNDRY_PROMPT_MODEL", "gpt-5-5")
+    monkeypatch.setenv("FOUNDRY_PROMPT_SEARCH_VERSION", "1")
+    monkeypatch.setenv("FOUNDRY_PROMPT_SYNTHESIS_VERSION", "1")
+    client = make_authenticated_client(monkeypatch)
+    services = client.app.state.services
+    calls = []
+
+    class PromptTransport:
+        async def invoke(self, target, text, *, before_dispatch, **kwargs):
+            await before_dispatch()
+            calls.append((target.name, target.version))
+            annotations = []
+            output = []
+            if target.name == PROFILE_SEARCH:
+                assert json.loads(text) == {"publicName": "A pseudonym"}
+                output.append({"type": "web_search_call", "status": "completed"})
+                annotations = [{"type": "url_citation", **SAFE_RESULT["publicReferences"][0]}]
+                value = {"status": "matched", "evidence": "Maintains a synthetic observatory."}
+            else:
+                assert json.loads(text) == {"publicEvidence": "Maintains a synthetic observatory."}
+                value = {
+                    "status": "supported",
+                    "role": SAFE_RESULT["current_role"],
+                    "skills": SAFE_RESULT["expertise"],
+                    "descriptions": SAFE_RESULT["expertise_descriptions"],
+                }
+            output.append(
+                {
+                    "type": "message",
+                    "content": [
+                        {
+                            "type": "output_text",
+                            "text": json.dumps(value),
+                            "annotations": annotations,
+                        }
+                    ],
+                }
+            )
+            return {"output": output}
+
+    hosted = FoundryAgentClient(services.settings)
+    monkeypatch.setattr(hosted, "prompt_transport", PromptTransport)
+    monkeypatch.setattr(
+        services, "agent_client", RoutedFoundryAgentClient(services.settings, hosted)
+    )
+    response = client.post(
+        "/my/profile/enrich",
+        data=draft_form(client),
+        headers={"HX-Request": "true"} if htmx else {},
+    )
+    assert response.status_code == 200 and SAFE_RESULT["current_role"] in response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert asyncio.run(services.profile_repository.get(TEST_OWNER_ID)) is None
+    assert calls == [(PROFILE_SEARCH, "1"), (PROFILE_SYNTHESIS, "1")]
 
 
 @pytest.mark.parametrize(
@@ -665,10 +728,23 @@ def test_transactions_are_single_use_owner_session_bound_and_cancelable(cosmos):
         state, record = new_transaction(
             owner_id=TEST_OWNER_ID,
             session_hash=digest("browser"),
-            public_name="Synthetic Example",
-            draft=EnrichmentDraft(display_name="Draft name"),
         )
         await repository.create(record)
+        if cosmos:
+            assert set(container.document["transaction"]) == {
+                "transaction_id",
+                "owner_id",
+                "session_hash",
+                "state_hash",
+                "revision",
+                "expires_at",
+                "phase",
+            }
+            container.document["transaction"].update(
+                public_name="Synthetic Example",
+                public_context="",
+                draft={"display_name": "Draft name"},
+            )
         with pytest.raises(EnrichmentFailure, match="could not complete"):
             await repository.create(record)
         assert not await repository.admit(record)
@@ -680,6 +756,9 @@ def test_transactions_are_single_use_owner_session_bound_and_cancelable(cosmos):
         )
         assert sum(item is not None for item in consumed) == 1
         if cosmos:
+            assert not {"public_name", "public_context", "draft"} & set(
+                container.document["transaction"]
+            )
             container.conflict = True
             assert not await repository.admit(record)
             container.conflict = False

@@ -2710,6 +2710,9 @@ class CardGenerationService:
         Every failure is surfaced through the structured public error contract.
         """
         started = time.perf_counter()
+        prompt_backend = self.services.settings.card_text_backend == "prompt"
+        if prompt_backend and (capture := agent_detail.current()) is not None:
+            capture.deny()
         with agent_detail.execution("hosted_invocation") as detail:
             agent = self.services.agent_client
             agent_result = (
@@ -2717,7 +2720,7 @@ class CardGenerationService:
                 if selected_expertise
                 else await agent.invoke(prompt)
             )
-            if detail is not None:
+            if detail is not None and not prompt_backend:
                 detail.outcome, detail.reason = agent_detail.invocation_outcome(agent_result)
                 detail.validation = "validated" if agent_result.schema_valid else "unvalidated"
         duration_ms = (time.perf_counter() - started) * 1000
@@ -2732,6 +2735,7 @@ class CardGenerationService:
                 "fcg.error_code": agent_result.error_code or "none",
                 "fcg.duration_ms": int(duration_ms),
                 "fcg.generation_path": "agent",
+                "fcg.agent_backend": self.services.settings.card_text_backend,
                 **({"fcg.agent_version": agent_version} if agent_version else {}),
                 **(
                     agent_result.completion_diagnostics.attributes()
@@ -2746,7 +2750,7 @@ class CardGenerationService:
             and agent_result.card is not None
             and agent_result.art_prompt is not None
         ):
-            if detail is not None:
+            if detail is not None and not prompt_backend:
                 if not agent_result.schema_valid or agent_result.agent_detail_rejected:
                     agent_detail.current().deny()
                 else:
@@ -2770,7 +2774,11 @@ class CardGenerationService:
                 payload=agent_result.card.model_dump(),
                 metadata=ModelMetadata(
                     provider="foundry-agent",
-                    deployment=self.services.settings.foundry_agent_name or "card-orchestrator",
+                    deployment=(
+                        self.services.settings.prompt_model or "foundry-prompt"
+                        if prompt_backend
+                        else self.services.settings.foundry_agent_name or "card-orchestrator"
+                    ),
                     model="foundry-agent",
                     mode="live",
                 ),
@@ -4115,6 +4123,10 @@ def create_services(
         from app.foundry_agent_client import FoundryAgentClient
 
         resolved_agent_client = FoundryAgentClient(settings)
+        if "prompt" in (settings.card_text_backend, settings.profile_enrichment_backend):
+            from app.foundry_prompt_routes import RoutedFoundryAgentClient
+
+            resolved_agent_client = RoutedFoundryAgentClient(settings, resolved_agent_client)
     if resolved_agent_health_probe is None:
         from app.health import FoundryAgentHealthProbe
 

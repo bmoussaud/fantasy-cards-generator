@@ -233,6 +233,13 @@ class FoundryAgentClient:
     async def __aenter__(self) -> FoundryAgentClient:
         return self
 
+    def prompt_transport(self):
+        from app.foundry_prompt_client import FoundryPromptClient
+
+        return FoundryPromptClient(
+            self._settings.foundry_project_endpoint, self._client(), self._get_token
+        )
+
     async def __aexit__(self, *_: object) -> None:
         await self.aclose()
 

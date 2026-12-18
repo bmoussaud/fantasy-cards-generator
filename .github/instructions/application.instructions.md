@@ -6,8 +6,9 @@ applyTo: "app/**,hosted_agents/**,tests/**,pyproject.toml"
 # Application conventions
 
 - Keep authentication, moderation, image generation, persistence, and image retry
-  in the FastAPI backend. All live card-text generation uses the Foundry hosted
-  `card-orchestrator`; do not restore direct-text fallback or runtime mock switches.
+  in the FastAPI backend. The default card-text backend is Foundry Hosted
+  `card-orchestrator`. The r1 Prompt route is opt-in and requires its own live
+  acceptance before activation; do not restore direct-text fallback or runtime mock switches.
   Deterministic clients are injected only by automated tests.
 - Preserve synchronous single-card generation and the existing partial-success
   `awaiting_artwork_retry` contract. Do not repeat successful text generation

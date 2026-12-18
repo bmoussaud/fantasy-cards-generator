@@ -688,6 +688,58 @@ def test_agent_policy_refusal_persists_nothing_and_stops_before_output_moderatio
     assert not services.asset_store._assets
 
 
+def test_prompt_provider_refusal_wins_over_output_and_persists_nothing(monkeypatch):
+    import json
+
+    import httpx
+
+    from app.foundry_agent_client import FoundryAgentClient
+    from app.foundry_prompt_routes import RoutedFoundryAgentClient
+
+    monkeypatch.setenv("CARD_TEXT_BACKEND", "prompt")
+    monkeypatch.setenv("FOUNDRY_PROMPT_CARD_VERSION", "1")
+    monkeypatch.setenv("FOUNDRY_PROMPT_MODEL", "gpt-5-5")
+    settings = _live_settings(monkeypatch)
+    calls = []
+
+    class Credential:
+        async def get_token(self, _scope):
+            return "synthetic-token"
+
+    def respond(request):
+        body = json.loads(request.content)
+        calls.append(request.url.path)
+        return httpx.Response(
+            200,
+            json={
+                "status": "completed",
+                "agent_reference": body["agent_reference"],
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {"type": "output_text", "text": "{}"},
+                            {"type": "refusal", "refusal": "filtered"},
+                        ],
+                    }
+                ],
+            },
+        )
+
+    hosted = FoundryAgentClient(
+        settings, credential=Credential(), transport=httpx.MockTransport(respond)
+    )
+    services = _services(monkeypatch, RoutedFoundryAgentClient(settings, hosted))
+    with _client(monkeypatch, services) as client:
+        response = _generate(client, key="prompt-provider-refusal")
+    assert response.status_code == 422
+    assert response.json()["errorCode"] == "prompt_rejected"
+    assert len(calls) == 1 and calls[0].endswith("/openai/v1/responses")
+    assert not services.card_repository._records
+    assert not services.audit_repository._records
+    assert not services.asset_store._assets
+
+
 def test_image_moderation_refusal_persists_nothing_and_stops_before_persistence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

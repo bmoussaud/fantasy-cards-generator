@@ -811,24 +811,21 @@ def create_app(services: AppServices | None = None) -> FastAPI:
                 public_name = " ".join(draft.display_name.split())
                 if not public_name or "@" in public_name:
                     raise EnrichmentFailure("public_name_invalid")
+                state, pending = new_transaction(
+                    state=session,
+                    owner_id=owner_id,
+                    session_hash=digest(session),
+                    revision=revision,
+                )
                 try:
                     public_request = ProfileEnrichmentRequest(
                         operation="enrich_profile",
                         publicName=public_name,
                         publicContext="",
-                        transactionId=uuid4().hex,
+                        transactionId=pending.transaction_id,
                     )
                 except ValidationError:
                     raise EnrichmentFailure("public_name_invalid") from None
-                state, pending = new_transaction(
-                    state=session,
-                    owner_id=owner_id,
-                    session_hash=digest(session),
-                    draft=draft,
-                    revision=revision,
-                    public_name=public_request.publicName,
-                    public_context=public_request.publicContext,
-                )
                 await profile_storage(enrichment_repository.create(pending))
                 transaction = pending
                 consumed = await profile_storage(
@@ -858,25 +855,31 @@ def create_app(services: AppServices | None = None) -> FastAPI:
                 ):
                     raise EnrichmentFailure("unavailable_configuration")
 
+                admitted = False
+
                 async def admit_sources() -> None:
+                    nonlocal admitted
                     current = await profile_storage(
                         app_services.profile_repository.get(transaction.owner_id)
                     )
                     if (current.revision if current else None) != transaction.revision:
                         raise EnrichmentFailure("stale_profile")
-                    if not await profile_storage(enrichment_repository.admit(transaction)):
+                    authorized = (
+                        enrichment_repository.active(transaction)
+                        if admitted
+                        else enrichment_repository.admit(transaction)
+                    )
+                    if not await profile_storage(authorized):
                         raise EnrichmentFailure("cancelled")
+                    admitted = True
 
                 result = await app_services.agent_client.enrich_profile(
-                    ProfileEnrichmentRequest(
-                        operation="enrich_profile",
-                        publicName=transaction.public_name,
-                        publicContext=transaction.public_context,
-                        transactionId=transaction.transaction_id,
-                    ),
+                    public_request,
                     before_dispatch=admit_sources,
                 )
                 outcome = result.status
+                if admitted:
+                    await admit_sources()
                 current = await profile_storage(
                     app_services.profile_repository.get(transaction.owner_id)
                 )
@@ -922,7 +925,7 @@ def create_app(services: AppServices | None = None) -> FastAPI:
         values = draft.model_dump()
         if outcome == "completed" and result is not None and transaction is not None:
             values.update(
-                display_name=transaction.public_name,
+                display_name=public_request.publicName,
                 title=(
                     "Fictional card adventurer"
                     if result.current_role == "Fantasy trading-card persona"
